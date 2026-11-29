@@ -21,8 +21,11 @@
 ```
 index.html              页面本体（HTML + CSS + 应用 JS，插画已内联为 data URI）
 atlas-ai-consult.js     AI 咨询模块（外链引入，发布时必须随页面一起上传）
+assets/flins-idle.*     AI 咨询吉祥物动画与静态兜底
+assets/flins-avatar.png AI 咨询开场白头像
 assets/*.svg            插画源文件（改插画后需重新内联进 index.html）
 tools/check-js.py       JS 语法自检（纯 Python esprima，无需 Node）
+CHANGELOG.md           修改日志与项目交接（唯一完整日志）
 schema 相关 / server.mjs / WorkBuddy 资料库版已于 2026-11-27 移除，只保留 Qoder Sites 这一条线
 ```
 
@@ -145,4 +148,4 @@ AI 面板开合与「问AI」预填、窄屏无横向溢出。
 站点发布在 Qoder Sites（发布记录见 `.大学成长地图.qoder.site`，绑定队友账号）。
 更新流程：改代码 → 提交推送 → 由站点所有者拉取后重新发布，链接不变。
 
-发布内容至少包含 `index.html` 与 `atlas-ai-consult.js` 两个文件。
+发布内容至少包含 `index.html`、`atlas-ai-consult.js`、`assets/flins-idle.webp`、`assets/flins-idle.png` 与 `assets/flins-avatar.png`。完整交接记录见 `CHANGELOG.md`。

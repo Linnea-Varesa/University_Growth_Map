@@ -1,6 +1,6 @@
-# 修改日志
+# 大学成长地图 · 修改日志与项目交接
 
-> 记录每次修改的文件、功能区域、变更内容与验证结果。后续修改请按日期追加。
+> 本文件是项目唯一的完整更新日志，合并了原 `HANDOFF.md` 的版本、架构、已知问题与验证记录。后续修改按日期追加。
 
 ## 历史修改（2026-11-23 至 2026-11-27）
 
@@ -216,4 +216,106 @@
     「你 / 菲林斯」，气泡与面板布局未变形。
   - `node --check` 与 `tools/check-js.py` 通过。
 
+## 项目交接
+
+### 当前形态与数据层
+
+- `index.html`：HTML + CSS + 应用 JS 一体，插画内联为 data URI，零 CDN / 框架。
+- `atlas-ai-consult.js`：AI 咨询模块，外链引入，IIFE、零依赖，类名统一使用 `atlas-ai-` 前缀。
+- `assets/flins-idle.webp`：菲林斯 Q 版待机动画，透明循环 WebP。
+- `assets/flins-idle.png`：待机动画首帧，WebP 加载失败时兜底。
+- `assets/flins-avatar.png`：面板开场白使用的 96×96 透明头像。
+- `tools/build-flins-asset.py`：从原视频生成吉祥物 WebP、poster 与头像的素材构建脚本。
+- 数据存浏览器 `localStorage`，无账号体系、无跨设备同步；示例数据带「示例（请替换）」标记，统计默认剔除。
+- AI 挂载链路：页面 `bindAI()` 设置 `window.AtlasAIProvider`，再调用 `AtlasAI.mount()`；每次打开面板重新读取数据摘要。
+
+### 发布与文件要求
+
+- 线上地址：`https://college-growth-atlas-janhbyll1di.qoder.zone/`
+- 发布记录：`.大学成长地图.qoder.site`
+- 静态发布目录：`dist/`
+- 发布至少包含：
+  - `index.html`
+  - `atlas-ai-consult.js`
+  - `assets/flins-idle.webp`
+  - `assets/flins-idle.png`
+  - `assets/flins-avatar.png`
+- Qoder Sites 整目录托管时，外链 JS 与 `assets/` 素材会一起上传。
+
+### 已知问题与注意事项
+
+1. **只上传单个 HTML 会丢失外链模块**
+   - `atlas-ai-consult.js` 与 `assets/` 必须随页面一起发布，否则 AI 面板、问 AI 入口和吉祥物会失效。
+   - 旧 WorkBuddy 单文件形态曾通过内联脚本规避，但当前 Qoder Sites 版本直接使用外链模块。
+
+2. **Qoder 徽标与右下角吉祥物**
+   - 平台会在 `<html>` 上注入 `#qoder-sites-watermark`。
+   - 模块通过 MutationObserver、延时兜底和 CSS `:has()` 检测徽标并让位。
+   - 吉祥物默认 `bottom:84px`；检测到徽标后抬高，拖过位置后以用户存档为准。
+
+3. **插画源文件与内联资源**
+   - `assets/*.svg` 是插画源文件，`index.html` 中已内联为 data URI。
+   - 修改 SVG 后必须重新内联，否则页面不会变化。
+
+4. **ICS 导出**
+   - 纯前端 Blob 下载，UTF-8 按 75 字节折行。
+   - `TextEncoder` 仅现代浏览器支持，目标环境为 Chrome / Edge / Safari 现代版本。
+
+5. **中文文件名**
+   - 工程保持 ASCII 文件名，避免 Windows 打包时中文文件名在接收端乱码。
+
+### 本地存储键
+
+| 键 | 用途 |
+|---|---|
+| `college_growth_atlas_v1` | 工作台全部业务数据 |
+| `college_growth_atlas_prefs_v1` | 主题、昼夜模式、背景、总览模块顺序与隐藏状态 |
+| `atlas.ai.v1` | 用户配置的百炼 API Key 与模型配置 |
+| `atlas.ai.history.v1` | AI 对话记录，最多 40 条，单条正文截断 12000 字符 |
+| `atlas.ai.fab.pos.v1` | 吉祥物拖动位置 `{right, bottom}`，删除后恢复默认位置 |
+
+### 吉祥物拖动说明（v1.1.8）
+
+- 按下立绘进入拖动态，位移超过 5px 才算拖动。
+- 松手后 400ms 内的 click 不打开面板，避免拖完误触；原地点击正常打开。
+- 拖动、刷新和窗口缩放后都会把位置夹在视口内，四边至少留 6px。
+- 拖到顶部时头顶空间不足，气泡会自动翻到脚下。
+- 改默认落点时调整 `.atlas-ai-fab` 的 `bottom`；已拖动用户仍以 `atlas.ai.fab.pos.v1` 存档为准。
+
+### 菲林斯人设说明（v1.1.9）
+
+- `PERSONA`：控制面板开场白的名字与问候语，只用于 UI，不进入历史、不发送模型。
+- `PERSONA_PROMPT`：拼在 `SYSTEM_PROMPT` 末尾，控制回答身份、语气、敬语频率与“不编造剧情”的约束。
+- 更换吉祥物时通常只需调整 `PERSONA` / `PERSONA_PROMPT` 和 `assets/` 中的图片。
+
+### 验证清单
+
+```bash
+node --check atlas-ai-consult.js
+python tools/check-js.py
+```
+
+浏览器控制台自检：
+
+- `window.__APP_READY__` 应为 `true`。
+- `window.__APP_STATE__()` 应返回启动状态与数据计数。
+- `window.__APP_ERROR__` 应为空。
+
+回归检查：
+
+- [ ] 四个主视图切换正常，空数据不崩溃
+- [ ] 跨月 / 跨年日期、课表周数与指定周正确
+- [ ] 批量删除与撤销恢复正常
+- [ ] ICS 导出提醒模式与长赛期规则正常
+- [ ] AI 面板开合、问 AI 预填、对话留存与清空正常
+- [ ] 吉祥物 WebP / PNG / 头像资源返回 200
+- [ ] 吉祥物拖动、位置留存、顶部气泡翻转正常
+- [ ] Qoder 徽标出现时吉祥物与面板不重叠
+- [ ] 窄屏无横向溢出
+
+### 环境
+
+- 浏览器：Chrome / Edge / Safari 现代版本。
+- Python 3 + esprima：仅用于 `tools/check-js.py` 语法自检，页面运行不依赖 Python。
+- 编码统一 UTF-8。
 
