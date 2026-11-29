@@ -20,7 +20,7 @@ SDK、6 张数据表、schema/seed/建表工具）与更早的自建服务端（
 - 发布记录 `.大学成长地图.qoder.site` 绑定**队友的 Qoder 账号**；线上地址
   `https://college-growth-atlas-janhbyll1di.qoder.zone/`。
 - 其他账号名下没有这个站点，无法直接更新。更新路径：提交推送 → 队友拉取 → 队友重新发布。
-- 发布至少带 `index.html` + `atlas-ai-consult.js`。Qoder Sites 整目录托管，外链 JS 正常加载。
+- 发布至少带 `index.html` + `atlas-ai-consult.js` + `assets/flins-idle.webp`、`assets/flins-idle.png`（右下角吉祥物素材）。Qoder Sites 整目录托管，外链 JS 与素材正常加载。
 
 ## 3. 已知坑（都踩过）
 
@@ -63,7 +63,7 @@ python tools/check-js.py    # 内联块 + 外链模块语法自检（pip install
 - [ ] 批量删除 + 撤销恢复
 - [ ] ICS 导出（提醒模式、长赛期单事件）
 - [ ] AI 面板开合；未配 Key 时「问AI」预填不丢（v1.1.1）
-- [ ] 线上徽标出现时悬浮按钮让位（v1.1.2）
+- [ ] 线上徽标出现时吉祥物让位（v1.1.2；v1.1.7 起是整只立绘，让位到 `bottom:76px`）
 - [ ] 输入框随内容长高（长问题到 240px 后内部滚动，不裁字）
 - [ ] 发完问题输入框自动清空，可直接输入下一条（v1.1.3）
 - [ ] 输入框固定在面板底部，长回答只滚动消息区（v1.1.4）
@@ -82,6 +82,8 @@ python tools/check-js.py    # 内联块 + 外链模块语法自检（pip install
 | v1.1.3 | 输入框自动长高（上限 240px / 面板高 32%）+ 发送后清空输入框 |
 | v1.1.4 | 输入框移出滚动区、固定在面板底部；对话记录本地留存 + 清空对话 |
 | v1.1.5 | 去掉底栏「看清楚要发什么」（对使用者没用），相关样式与预览渲染一并移除 |
+| v1.1.6 | 悬浮按钮 SVG 图标换成菲林斯 Q 版待机动画（`assets/flins-idle.webp`，兜底 `flins-idle.png`）；素材由 `tools/build-flins-asset.py` 从原视频生成 |
+| v1.1.7 | 去掉胶囊按钮外壳，整块立绘就是入口（206px 高，≈桌宠尺寸），头顶加「点我进行AI咨询」气泡 |
 
 ### 关于对话记录存哪
 

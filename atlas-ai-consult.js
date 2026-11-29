@@ -1,5 +1,9 @@
 /* ══════════════════════════════════════════════════════════════════════════
- * 大学成长地图 · AI 咨询模块（atlas-ai-consult.js）v1.1.5
+ * 大学成长地图 · AI 咨询模块（atlas-ai-consult.js）v1.1.7
+ * v1.1.7：右下角不再是一个绿色胶囊按钮，整块换成 Q 版菲林斯立绘（待机动画，悬停踮脚），
+ *         头顶加「点我进行AI咨询」气泡；尺寸对齐桌宠（可见高度约 196px）。
+ * v1.1.6：右下角悬浮按钮的 SVG 图标换成菲林斯 Q 版待机动画（assets/flins-idle.webp，
+ *         透明循环动画；加载失败回退同目录 flins-idle.png 静态图）。
  * v1.1.5：去掉底栏「看清楚要发什么」按钮（对使用者没用），相关样式与预览渲染一并移除。
  * v1.1.4：输入框移出滚动区、固定在面板底部（不再被长回答顶走）；
  *         对话记录关闭面板/刷新页面后保留（只存本机 localStorage），并加了「清空对话」。
@@ -47,6 +51,9 @@
   const PROBE_MODELS = ['qwen-turbo', 'qwen-plus', 'qwen-max'];
   const DIGEST_BUDGET = 6000;   // 摘要最多多少字符
   const MAX_HISTORY = 8;        // 带多少轮历史
+  // 悬浮按钮上的 Q 版形象：动画 WebP 优先，失败回退静态 PNG（均在 assets/ 下，相对页面路径）
+  const MASCOT_WEBP = 'assets/flins-idle.webp';
+  const MASCOT_PNG = 'assets/flins-idle.png';
 
   const SYSTEM_PROMPT = [
     '你是「大学成长地图」里的成长顾问，服务对象是中国的大学生。',
@@ -349,17 +356,34 @@
   // ══════════════════════════════════════════════════════════════════════
 
   const CSS = `
-  .atlas-ai-fab{position:fixed;right:22px;bottom:22px;z-index:9998;display:flex;align-items:center;gap:8px;
-    padding:11px 17px;border:0;border-radius:999px;cursor:pointer;font:inherit;font-size:14px;font-weight:600;
-    color:var(--site-on-accent,#fff);background:linear-gradient(150deg,var(--light,#7fae94),var(--green,#3f7d5a));
-    box-shadow:0 6px 20px -6px color-mix(in srgb,var(--site-accent,#3f7d5a) 65%,transparent),inset 0 1px 0 rgba(255,255,255,.35);
-    transition:transform .22s cubic-bezier(.3,1.5,.45,1),box-shadow .22s}
-  .atlas-ai-fab:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 12px 28px -8px color-mix(in srgb,var(--site-accent,#3f7d5a) 75%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
-  .atlas-ai-fab:active{transform:scale(.93)}
-  /* Qoder Sites 部署时会往右下角注入「Made with Qoder」徽标，正好压住按钮：整体让位 */
+  /* 右下角吉祥物：整个按钮就是 Q 版菲林斯立绘（没有胶囊壳、没有文字），悬停时轻轻踮脚 */
+  .atlas-ai-fab{position:fixed;right:18px;bottom:0;z-index:9998;display:block;padding:0;border:0;background:none;
+    cursor:pointer;font:inherit;line-height:0;transition:transform .26s cubic-bezier(.3,1.5,.45,1)}
+  .atlas-ai-fab:hover{transform:translateY(-6px) scale(1.02)}
+  .atlas-ai-fab:active{transform:translateY(-1px) scale(.97)}
+  .atlas-ai-fab:focus-visible{outline:2px solid var(--site-accent,#3f7d5a);outline-offset:4px;border-radius:18px}
+  .atlas-ai-fab-mascot{display:block;height:206px;width:auto;pointer-events:none;user-select:none;-webkit-user-drag:none;
+    filter:drop-shadow(0 12px 18px rgba(16,42,29,.22))}
+  /* 头顶气泡：点我进行 AI 咨询 */
+  .atlas-ai-fab-bubble{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);z-index:1;
+    display:block;white-space:nowrap;line-height:1.5;padding:7px 14px;border-radius:13px;
+    border:1px solid var(--line,rgba(31,58,46,.12));
+    background:rgba(var(--hi,255,255,255),.95);
+    backdrop-filter:blur(8px) saturate(1.2);-webkit-backdrop-filter:blur(8px) saturate(1.2);
+    box-shadow:0 12px 26px -14px color-mix(in srgb,var(--site-fg,#1f3a2e) 52%,transparent),
+      0 1px 0 rgba(var(--hi,255,255,255),.6) inset;
+    font:600 12.5px/1.5 var(--sans,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif);
+    color:var(--deep,#2c5a41);letter-spacing:.2px;
+    animation:atlasAiBob 2.8s ease-in-out infinite}
+  .atlas-ai-fab-bubble::after{content:"";position:absolute;left:50%;top:100%;width:11px;height:11px;
+    transform:translate(-50%,-6.5px) rotate(45deg);background:rgba(var(--hi,255,255,255),.95);border-radius:0 0 3px 0;
+    border-right:1px solid var(--line,rgba(31,58,46,.12));
+    border-bottom:1px solid var(--line,rgba(31,58,46,.12))}
+  .atlas-ai-fab:hover .atlas-ai-fab-bubble{color:var(--green,#3f7d5a)}
+  @keyframes atlasAiBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+  /* Qoder Sites 部署时会往右下角注入「Made with Qoder」徽标，正好压住吉祥物：整体让位 */
   body.atlas-ai-with-badge .atlas-ai-fab,html:has(#qoder-sites-watermark) body .atlas-ai-fab{bottom:76px}
   body.atlas-ai-with-badge .atlas-ai-panel,html:has(#qoder-sites-watermark) body .atlas-ai-panel{padding-bottom:56px}
-  .atlas-ai-fab svg{width:16px;height:16px}
 
   .atlas-ai-mask{position:fixed;inset:0;background:rgba(8,18,12,.4);z-index:9999;backdrop-filter:blur(3px);
     animation:atlasAiFade .25s ease-out}
@@ -458,10 +482,15 @@
   .atlas-ai-att .m{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media(max-width:520px){
     .atlas-ai-cards{grid-template-columns:1fr}
-    .atlas-ai-fab{right:14px;bottom:14px;padding:10px 15px;font-size:13px}
+    .atlas-ai-fab{right:8px}
+    .atlas-ai-fab-mascot{height:148px}
+    .atlas-ai-fab-bubble{font-size:11.5px;padding:5px 10px;bottom:100%}
+  }
+  @media(max-height:620px){
+    .atlas-ai-fab-mascot{height:150px}
   }
   @media(prefers-reduced-motion:reduce){
-    .atlas-ai-panel,.atlas-ai-mask{animation:none}
+    .atlas-ai-panel,.atlas-ai-mask,.atlas-ai-fab-bubble{animation:none}
     .atlas-ai-fab,.atlas-ai-card,.atlas-ai-send{transition:none}
   }`;
 
@@ -544,17 +573,28 @@
     if (old) old.replaceWith(renderAccount());
   }
 
-  // ── 悬浮按钮 ────────────────────────────────────────────────────────────
+  // ── 悬浮按钮（吉祥物本体 + 头顶气泡） ──────────────────────────────────
+  const FAB_HINT = '点我进行AI咨询';
   function mountFab() {
     const fab = h('button', {
       class: 'atlas-ai-fab',
-      title: '基于你本地记录给出建议',
+      type: 'button',
+      title: FAB_HINT,
+      'aria-label': FAB_HINT + '（打开 AI 咨询面板）',
       onclick: () => openPanel(),
     });
-    fab.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
-      '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>' +
-      '<span>AI 咨询</span>';
+    const mascot = h('img', {
+      class: 'atlas-ai-fab-mascot',
+      src: MASCOT_WEBP,
+      alt: '',
+      draggable: 'false',
+    });
+    // 动画 WebP 加载失败（极老浏览器 / 资源缺失）时回退静态 PNG
+    mascot.addEventListener('error', () => {
+      if (mascot.getAttribute('src') !== MASCOT_PNG) mascot.src = MASCOT_PNG;
+    });
+    const bubble = h('span', { class: 'atlas-ai-fab-bubble', text: FAB_HINT, 'aria-hidden': 'true' });
+    fab.append(bubble, mascot);
     document.body.append(fab);
     root.fab = fab;
     avoidBadge();
@@ -959,6 +999,6 @@
       saveHistory();
       if (root.body) refreshPanel();
     },
-    version: '1.1.5',
+    version: '1.1.7',
   };
 })();
