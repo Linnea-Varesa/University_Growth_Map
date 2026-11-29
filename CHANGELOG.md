@@ -216,6 +216,40 @@
     「你 / 菲林斯」，气泡与面板布局未变形。
   - `node --check` 与 `tools/check-js.py` 通过。
 
+### 12. 天池作品介绍与公开配图
+
+- `SHOWCASE.md`
+  - 新增 Markdown 格式作品介绍，参考天池优秀作品的信息表、使用路径、功能实录、技术实现、Qoder 协作、隐私与不足结构。
+  - 正文使用公网图片链接，可直接粘贴到天池文章编辑器。
+- `screenshots/overview-starmap.png`
+  - 总览与方向星图配图。
+- `screenshots/calendar-course.png`
+  - 本月安排与个人课程表配图。
+- `screenshots/ai-consult.png`
+  - AI 咨询面板配图。
+- `screenshots/theme-settings.png`
+  - 五套主题与设置页配图。
+- `README.md`
+  - 补充 `SHOWCASE.md` 与 `screenshots/` 文件说明。
+- 发布结果
+  - 4 张配图已发布到现有 Qoder Site 的 `/screenshots/` 路径。
+  - 逐张验证 HTTP 200，线上文件与本地源文件 SHA256 一致。
+
+### 13. 配图按最新版重新截图
+
+- `screenshots/overview-starmap.png`
+  - 按最新版重新截取方向星图与默认背景。
+- `screenshots/calendar-course.png`
+  - 按最新版重新截取本周聚焦、本月安排与课程事件。
+- `screenshots/ai-consult.png`
+  - 按 v1.1.9 重新截取菲林斯开场白与 AI 咨询配置面板。
+- `screenshots/theme-settings.png`
+  - 按最新版重新截取五套主题与默认背景设置页。
+- `SHOWCASE.md`
+  - 继续使用站点 `/screenshots/` 公网路径，并追加 `?v=20261129b` 版本参数，避免天池或浏览器命中旧图缓存。
+- 验证结果
+  - 4 张图片均已替换为最新版截图，自定义背景为默认无背景状态。
+
 ## 项目交接
 
 ### 当前形态与数据层

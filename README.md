@@ -26,6 +26,8 @@ assets/flins-avatar.png AI 咨询开场白头像
 assets/*.svg            插画源文件（改插画后需重新内联进 index.html）
 tools/check-js.py       JS 语法自检（纯 Python esprima，无需 Node）
 CHANGELOG.md           修改日志与项目交接（唯一完整日志）
+SHOWCASE.md            天池作品介绍（Markdown，含公开配图链接）
+screenshots/*.png      作品介绍配图源文件
 schema 相关 / server.mjs / WorkBuddy 资料库版已于 2026-11-27 移除，只保留 Qoder Sites 这一条线
 ```
 
