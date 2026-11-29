@@ -20,7 +20,7 @@ SDK、6 张数据表、schema/seed/建表工具）与更早的自建服务端（
 - 发布记录 `.大学成长地图.qoder.site` 绑定**队友的 Qoder 账号**；线上地址
   `https://college-growth-atlas-janhbyll1di.qoder.zone/`。
 - 其他账号名下没有这个站点，无法直接更新。更新路径：提交推送 → 队友拉取 → 队友重新发布。
-- 发布至少带 `index.html` + `atlas-ai-consult.js` + `assets/flins-idle.webp`、`assets/flins-idle.png`（右下角吉祥物素材）。Qoder Sites 整目录托管，外链 JS 与素材正常加载。
+- 发布至少带 `index.html` + `atlas-ai-consult.js` + `assets/flins-idle.webp`、`assets/flins-idle.png`、`assets/flins-avatar.png`（右下角吉祥物与面板头像）。Qoder Sites 整目录托管，外链 JS 与素材正常加载。
 
 ## 3. 已知坑（都踩过）
 
@@ -85,6 +85,7 @@ python tools/check-js.py    # 内联块 + 外链模块语法自检（pip install
 | v1.1.6 | 悬浮按钮 SVG 图标换成菲林斯 Q 版待机动画（`assets/flins-idle.webp`，兜底 `flins-idle.png`）；素材由 `tools/build-flins-asset.py` 从原视频生成 |
 | v1.1.7 | 去掉胶囊按钮外壳，整块立绘就是入口（206px 高，≈桌宠尺寸），头顶加「点我进行AI咨询」气泡 |
 | v1.1.8 | 吉祥物可拖动（位置存 `localStorage["atlas.ai.fab.pos.v1"]`），初始 `bottom:84px` 避开 Qoder 徽标；拖到顶部时气泡翻到脚下 |
+| v1.1.9 | 面板开场白「你好，亲爱的先生。需要帮忙吗？」+ 回答改用菲林斯的语气（人设常量 `PERSONA` / `PERSONA_PROMPT`） |
 
 ### 关于对话记录存哪
 
@@ -98,6 +99,16 @@ Key 单独存在 `atlas.ai.v1`。两者都不经过任何服务器。
 按下立绘即进入拖动态，位移 >5px 才算拖，松手后 400ms 内的 click 不打开面板；
 位置在拖动/刷新/窗口缩放后都会被夹在视口内（四边留 6px）。改默认落点时动 CSS 的
 `.atlas-ai-fab{bottom:...}` 即可，已经拖过的用户仍以存档为准。
+
+### 关于人设（v1.1.9）
+
+`atlas-ai-consult.js` 顶部两块常量决定「谁在说话」：
+
+- `PERSONA`：`name` + `greeting`，用于面板顶部的开场白卡片（纯 UI，不进历史、不发模型）。
+- `PERSONA_PROMPT`：拼在 `SYSTEM_PROMPT` 末尾的人设段（身份、语气、敬语频率、不要编造剧情）。
+  人物设定参考桌面资料站《旅行者纪行》里的菲林斯页（执灯人、灯塔与墓园、古币宝石、礼数周全）。
+
+换吉祥物时改这两块 + `assets/` 里的三张图即可，其余逻辑不用动。
 
 ## 6. 环境
 

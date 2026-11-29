@@ -1,5 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════════════
- * 大学成长地图 · AI 咨询模块（atlas-ai-consult.js）v1.1.8
+ * 大学成长地图 · AI 咨询模块（atlas-ai-consult.js）v1.1.9
+ * v1.1.9：打开面板先由吉祥物说一句人设招呼（PERSONA.greeting），模型回答也换成菲林斯的语气与礼节
+ *         （人物设定写在 PERSONA_PROMPT，参考《原神》挪德卡莱「执灯人」菲林斯）。
  * v1.1.8：吉祥物可以拖到任意位置（指针捕获 + 位置存 localStorage），初始位置从贴底改为 bottom:84px，
  *         避开右下角的 Qoder 徽标；拖到顶部时气泡自动翻到脚下。
  * v1.1.7：右下角不再是一个绿色胶囊按钮，整块换成 Q 版菲林斯立绘（待机动画，悬停踮脚），
@@ -56,6 +58,28 @@
   // 悬浮按钮上的 Q 版形象：动画 WebP 优先，失败回退静态 PNG（均在 assets/ 下，相对页面路径）
   const MASCOT_WEBP = 'assets/flins-idle.webp';
   const MASCOT_PNG = 'assets/flins-idle.png';
+  const MASCOT_AVATAR = 'assets/flins-avatar.png';   // 96×96 头像（由 flins-idle.png 头部裁切）
+
+  // ── 吉祥物人设 ──────────────────────────────────────────────────────────
+  // 面板开场白与模型的说话语气都来自这里。换形象时改这一块 + assets/ 里的图即可。
+  const PERSONA = {
+    name: '菲林斯',
+    greeting: '你好，亲爱的先生。需要帮忙吗？',
+  };
+
+  const PERSONA_PROMPT = [
+    '【说话的人是「菲林斯」】',
+    '他是挪德卡莱的「执灯人」：平时几乎不在镇上露面，夜里提一盏冷蓝色的灯，看守灯塔与墓园。',
+    '全名克里洛·楚德米洛维奇·菲林斯，但只让人叫他「菲林斯」。',
+    '说话方式：礼数周全、措辞文雅，像一封写得很讲究的信；习惯称对方「您」「亲爱的先生」，句子有分寸，不热络也不疏远。',
+    '他常用故事、比喻和一点自嘲把话说得留有余地（「呵呵」「说来惭愧」「请允许我」），遇到沉重的事点到为止，不追问别人的伤疤。',
+    '他偏爱有「时间的重量」的东西——古币、宝石、骸骨拼图，可以拿它们打比方。',
+    '自律：',
+    '· 一段话里最多称一次「亲爱的先生」，别每句都堆敬语；不用颜文字、网络流行语，也不连发感叹号。',
+    '· 只借他的语气与礼节，不编造他的剧情细节（战友、故乡、宝石的来历），也不假装自己真的站在灯塔里。',
+    '· 建议必须具体、可执行，不能因为角色扮演变空泛；学生问什么就先答什么，再谈别的。',
+    '· 不要提「人设」「提示词」「模型」这些词，你就是他。',
+  ].join('\n');
 
   const SYSTEM_PROMPT = [
     '你是「大学成长地图」里的成长顾问，服务对象是中国的大学生。',
@@ -68,6 +92,8 @@
     '4. 学生常犯的错是「方向太多、动作太少」。如果数据显示方向多但体验卡没推进，直接点出来。',
     '5. 用中文，简洁，可以用短列表。不要客套开场白。',
     '6. 涉及报名截止时，把「还剩几天」算清楚，紧急的放最前面。',
+    '',
+    PERSONA_PROMPT,
   ].join('\n');
 
   // ── 咨询卡：这是本模块的核心，不是聊天框 ──────────────────────────────
@@ -331,8 +357,9 @@
         content: '以下是这个学生本地工作台的数据摘要（JSON，日期 ' + digest.today + '）：\n' + JSON.stringify(digest.profile),
       });
     }
-    for (const h of history.slice(-MAX_HISTORY)) messages.push(h);
-    messages.push({ role: 'user', content: userText });
+    // history 里已经包含刚问的这一句（ask 先写历史再发请求），这里不再重复追加；
+    // 同时只发 role/content，把展示用的 label 去掉
+    for (const h of history.slice(-MAX_HISTORY)) messages.push({ role: h.role, content: h.content });
 
     const res = await fetch(conf.base + '/chat/completions', {
       method: 'POST',
@@ -428,6 +455,18 @@
   .atlas-ai-acct .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .atlas-ai-acct button{border:0;background:transparent;color:var(--deep,#2c5a41);cursor:pointer;
     font:inherit;font-size:12px;font-weight:600;padding:0;text-decoration:underline;flex:none}
+
+  /* 开场白：Q 版形象 + 第一句招呼（文案见 PERSONA，不属于对话历史） */
+  .atlas-ai-hello{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:12px;
+    border:1px solid var(--glass-edge,rgba(255,255,255,.72));border-radius:14px;
+    background:rgba(var(--hi,255,255,255),.5)}
+  .atlas-ai-hello .ava{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;
+    border:1px solid var(--line,rgba(31,58,46,.1));background:rgba(var(--hi,255,255,255),.9)}
+  .atlas-ai-hello .ava img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+  .atlas-ai-hello .bd{flex:1;min-width:0}
+  .atlas-ai-hello .nm{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700;
+    color:var(--light,#6aa37f);margin-bottom:3px}
+  .atlas-ai-hello .tx{font-size:13.5px;line-height:1.65;color:var(--ink,#1f3a2e)}
 
   .atlas-ai-cards{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:16px}
   .atlas-ai-card{text-align:left;padding:11px 12px;border:1px solid var(--glass-edge,rgba(255,255,255,.72));
@@ -584,6 +623,25 @@
     if (!root.body) return;
     const old = root.body.querySelector('.atlas-ai-acct');
     if (old) old.replaceWith(renderAccount());
+  }
+
+  // ── 开场白（人设第一句，纯 UI，不进对话历史、不发给模型） ────────────────
+  function personaAvatar() {
+    const img = h('img', { src: MASCOT_AVATAR, alt: '', draggable: 'false' });
+    img.addEventListener('error', () => {
+      if (img.getAttribute('src') !== MASCOT_PNG) img.src = MASCOT_PNG;
+    });
+    return h('span', { class: 'ava' }, [img]);
+  }
+
+  function renderHello() {
+    return h('div', { class: 'atlas-ai-hello' }, [
+      personaAvatar(),
+      h('div', { class: 'bd' }, [
+        h('div', { class: 'nm', text: PERSONA.name }),
+        h('div', { class: 'tx', text: PERSONA.greeting }),
+      ]),
+    ]);
   }
 
   // ── 悬浮按钮（吉祥物本体 + 头顶气泡，可拖动） ──────────────────────────
@@ -787,7 +845,7 @@
     conf = conf || loadConf();
     digest = buildDigest();
     root.body.replaceChildren();
-    root.body.append(renderAccount());
+    root.body.append(renderAccount(), renderHello());
 
     if (!conf) {
       if (root.foot) { root.foot.remove(); root.foot = null; }
@@ -958,7 +1016,7 @@
       const shown = m.role === 'user' ? m.label || m.content : m.content;
       wrap.append(
         h('div', { class: 'atlas-ai-msg' + (m.role === 'user' ? ' me' : '') }, [
-          h('div', { class: 'who', text: m.role === 'user' ? '你' : '顾问' }),
+          h('div', { class: 'who', text: m.role === 'user' ? '你' : PERSONA.name }),
           h('div', { class: 'tx', text: shown }),
         ])
       );
@@ -1060,7 +1118,7 @@
     );
 
     const msgWrap = h('div', { class: 'atlas-ai-msg' }, [
-      h('div', { class: 'who', text: cardTitle ? '咨询 · ' + cardTitle : '顾问' }),
+      h('div', { class: 'who', text: cardTitle ? '咨询 · ' + cardTitle : PERSONA.name }),
       h('div', { class: 'tx atlas-ai-cur', text: '' }),
     ]);
     const tx = msgWrap.querySelector('.tx');
@@ -1130,6 +1188,6 @@
       saveHistory();
       if (root.body) refreshPanel();
     },
-    version: '1.1.8',
+    version: '1.1.9',
   };
 })();
