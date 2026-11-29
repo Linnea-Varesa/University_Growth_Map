@@ -1,5 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════════════
- * 大学成长地图 · AI 咨询模块（atlas-ai-consult.js）v1.1.7
+ * 大学成长地图 · AI 咨询模块（atlas-ai-consult.js）v1.1.8
+ * v1.1.8：吉祥物可以拖到任意位置（指针捕获 + 位置存 localStorage），初始位置从贴底改为 bottom:84px，
+ *         避开右下角的 Qoder 徽标；拖到顶部时气泡自动翻到脚下。
  * v1.1.7：右下角不再是一个绿色胶囊按钮，整块换成 Q 版菲林斯立绘（待机动画，悬停踮脚），
  *         头顶加「点我进行AI咨询」气泡；尺寸对齐桌宠（可见高度约 196px）。
  * v1.1.6：右下角悬浮按钮的 SVG 图标换成菲林斯 Q 版待机动画（assets/flins-idle.webp，
@@ -356,12 +358,17 @@
   // ══════════════════════════════════════════════════════════════════════
 
   const CSS = `
-  /* 右下角吉祥物：整个按钮就是 Q 版菲林斯立绘（没有胶囊壳、没有文字），悬停时轻轻踮脚 */
-  .atlas-ai-fab{position:fixed;right:18px;bottom:0;z-index:9998;display:block;padding:0;border:0;background:none;
-    cursor:pointer;font:inherit;line-height:0;transition:transform .26s cubic-bezier(.3,1.5,.45,1)}
+  /* 右下角吉祥物：整个按钮就是 Q 版菲林斯立绘（没有胶囊壳、没有文字），可拖动，悬停时轻轻踮脚 */
+  .atlas-ai-fab{position:fixed;right:18px;bottom:84px;z-index:9998;display:block;padding:0;border:0;background:none;
+    cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+    font:inherit;line-height:0;transition:transform .26s cubic-bezier(.3,1.5,.45,1)}
   .atlas-ai-fab:hover{transform:translateY(-6px) scale(1.02)}
   .atlas-ai-fab:active{transform:translateY(-1px) scale(.97)}
   .atlas-ai-fab:focus-visible{outline:2px solid var(--site-accent,#3f7d5a);outline-offset:4px;border-radius:18px}
+  /* 拖动中：不要跟手的悬停位移，光标换成抓取态 */
+  .atlas-ai-fab.is-dragging{cursor:grabbing}
+  .atlas-ai-fab.is-dragging,.atlas-ai-fab.is-dragging:hover,.atlas-ai-fab.is-settled:hover{transform:none;transition:none}
+  .atlas-ai-fab.is-dragging .atlas-ai-fab-bubble{animation:none}
   .atlas-ai-fab-mascot{display:block;height:206px;width:auto;pointer-events:none;user-select:none;-webkit-user-drag:none;
     filter:drop-shadow(0 12px 18px rgba(16,42,29,.22))}
   /* 头顶气泡：点我进行 AI 咨询 */
@@ -379,10 +386,16 @@
     transform:translate(-50%,-6.5px) rotate(45deg);background:rgba(var(--hi,255,255,255),.95);border-radius:0 0 3px 0;
     border-right:1px solid var(--line,rgba(31,58,46,.12));
     border-bottom:1px solid var(--line,rgba(31,58,46,.12))}
+  /* 拖到视口顶部附近（气泡会出界）时，气泡翻到脚下 */
+  .atlas-ai-fab.is-flip .atlas-ai-fab-bubble{top:100%;bottom:auto;animation-name:atlasAiBobDown}
+  .atlas-ai-fab.is-flip .atlas-ai-fab-bubble::after{top:auto;bottom:100%;border:0;border-radius:3px 0 0 0;
+    border-left:1px solid var(--line,rgba(31,58,46,.12));border-top:1px solid var(--line,rgba(31,58,46,.12));
+    transform:translate(-50%,6.5px) rotate(45deg)}
   .atlas-ai-fab:hover .atlas-ai-fab-bubble{color:var(--green,#3f7d5a)}
   @keyframes atlasAiBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px)}}
+  @keyframes atlasAiBobDown{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(3px)}}
   /* Qoder Sites 部署时会往右下角注入「Made with Qoder」徽标，正好压住吉祥物：整体让位 */
-  body.atlas-ai-with-badge .atlas-ai-fab,html:has(#qoder-sites-watermark) body .atlas-ai-fab{bottom:76px}
+  body.atlas-ai-with-badge .atlas-ai-fab,html:has(#qoder-sites-watermark) body .atlas-ai-fab{bottom:96px}
   body.atlas-ai-with-badge .atlas-ai-panel,html:has(#qoder-sites-watermark) body .atlas-ai-panel{padding-bottom:56px}
 
   .atlas-ai-mask{position:fixed;inset:0;background:rgba(8,18,12,.4);z-index:9999;backdrop-filter:blur(3px);
@@ -573,15 +586,120 @@
     if (old) old.replaceWith(renderAccount());
   }
 
-  // ── 悬浮按钮（吉祥物本体 + 头顶气泡） ──────────────────────────────────
+  // ── 悬浮按钮（吉祥物本体 + 头顶气泡，可拖动） ──────────────────────────
   const FAB_HINT = '点我进行AI咨询';
+  const FAB_POS_KEY = 'atlas.ai.fab.pos.v1';
+  const FAB_EDGE = 6;      // 拖到边上时至少留这么多，别整只跑出视口
+  const FAB_SLOP = 5;      // 位移小于这个值仍算「点」，不算「拖」
+  const FAB_FLIP_TOP = 52; // 头顶可用空间小于这个值就把气泡翻到脚下
+  let fabClickMuteUntil = 0;
+
+  function fabViewport() {
+    return {
+      vw: document.documentElement.clientWidth || window.innerWidth,
+      vh: document.documentElement.clientHeight || window.innerHeight,
+    };
+  }
+
+  // 读上次拖到的位置（right/bottom，相对视口），没有就返回 null 用 CSS 默认值
+  function readFabPos() {
+    try {
+      const p = JSON.parse(localStorage.getItem(FAB_POS_KEY) || 'null');
+      if (p && typeof p.right === 'number' && typeof p.bottom === 'number') return p;
+    } catch (_) {}
+    return null;
+  }
+  function saveFabPos(right, bottom) {
+    if (!isFinite(right) || !isFinite(bottom)) return;
+    try { localStorage.setItem(FAB_POS_KEY, JSON.stringify({ right: Math.round(right), bottom: Math.round(bottom) })); } catch (_) {}
+  }
+
+  // 头顶空间不够就让气泡翻到脚下
+  function syncBubbleSide(fab) {
+    const top = fab.getBoundingClientRect().top;
+    fab.classList.toggle('is-flip', top < FAB_FLIP_TOP);
+  }
+
+  // 摆到 (right,bottom)，顺手夹在视口里
+  function placeFab(fab, right, bottom) {
+    const { vw, vh } = fabViewport();
+    const w = fab.offsetWidth, h = fab.offsetHeight;
+    const r = Math.min(Math.max(right, FAB_EDGE), Math.max(FAB_EDGE, vw - w - FAB_EDGE));
+    const b = Math.min(Math.max(bottom, FAB_EDGE), Math.max(FAB_EDGE, vh - h - FAB_EDGE));
+    fab.style.right = r + 'px';
+    fab.style.bottom = b + 'px';
+    syncBubbleSide(fab);
+    return { right: r, bottom: b };
+  }
+
+  // 拖动：指针事件 + 指针捕获，鼠标与触屏都能用；没拖动的那次松手仍然当点击
+  function enableDrag(fab) {
+    let drag = null;
+
+    fab.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const rect = fab.getBoundingClientRect();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: rect.left, top: rect.top, moved: false };
+      try { fab.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+
+    fab.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < FAB_SLOP) return;
+      if (!drag.moved) { drag.moved = true; fab.classList.add('is-dragging'); }
+      e.preventDefault();
+      const { vw, vh } = fabViewport();
+      const w = fab.offsetWidth, h = fab.offsetHeight;
+      const left = Math.min(Math.max(drag.left + dx, FAB_EDGE), Math.max(FAB_EDGE, vw - w - FAB_EDGE));
+      const top = Math.min(Math.max(drag.top + dy, FAB_EDGE), Math.max(FAB_EDGE, vh - h - FAB_EDGE));
+      fab.style.right = (vw - left - w) + 'px';
+      fab.style.bottom = (vh - top - h) + 'px';
+      syncBubbleSide(fab);
+    });
+
+    const finish = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const moved = drag.moved;
+      drag = null;
+      fab.classList.remove('is-dragging');
+      // 松手后光标还在吉祥物上，先别让 :hover 再把它顶起来
+      if (moved) {
+        fab.classList.add('is-settled');
+        fabClickMuteUntil = (window.performance || Date).now() + 400;
+        saveFabPos(parseFloat(fab.style.right), parseFloat(fab.style.bottom));
+      }
+      try { fab.releasePointerCapture(e.pointerId); } catch (_) {}
+    };
+    fab.addEventListener('pointerup', finish);
+    fab.addEventListener('pointercancel', finish);
+
+    // 鼠标移开再回来，恢复正常悬停手感
+    fab.addEventListener('pointerleave', () => fab.classList.remove('is-settled'));
+
+    // 窗口尺寸变了：把吉祥物拉回可视范围（位置存的是 right/bottom，右下角自然跟随）
+    let rafId = 0;
+    window.addEventListener('resize', () => {
+      if (drag || rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (fab.style.right) placeFab(fab, parseFloat(fab.style.right), parseFloat(fab.style.bottom));
+        else syncBubbleSide(fab);
+      });
+    });
+  }
+
   function mountFab() {
     const fab = h('button', {
       class: 'atlas-ai-fab',
       type: 'button',
-      title: FAB_HINT,
+      title: FAB_HINT + '（可以拖动位置）',
       'aria-label': FAB_HINT + '（打开 AI 咨询面板）',
-      onclick: () => openPanel(),
+      onclick: () => {
+        // 刚拖完的那一下不打开面板
+        if ((window.performance || Date).now() < fabClickMuteUntil) return;
+        openPanel();
+      },
     });
     const mascot = h('img', {
       class: 'atlas-ai-fab-mascot',
@@ -597,6 +715,19 @@
     fab.append(bubble, mascot);
     document.body.append(fab);
     root.fab = fab;
+
+    // 恢复上次拖到的位置（没有就用 CSS 默认的右下角）。
+    // 图还没加载时宽度是 0，夹取会算错，所以加载完再对齐一次。
+    const saved = readFabPos();
+    const restore = () => {
+      if (!saved) { syncBubbleSide(fab); return; }
+      if (!fab.offsetWidth) return;
+      placeFab(fab, saved.right, saved.bottom);
+    };
+    restore();
+    mascot.addEventListener('load', restore);
+    enableDrag(fab);
+
     avoidBadge();
     // 徽标由部署平台在 DOMContentLoaded 时注入，而且挂在 <html> 上（不是 body），
     // 所以观察 documentElement，再补一个延时兜底
@@ -999,6 +1130,6 @@
       saveHistory();
       if (root.body) refreshPanel();
     },
-    version: '1.1.7',
+    version: '1.1.8',
   };
 })();

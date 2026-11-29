@@ -174,3 +174,26 @@
   - 390×844 窄屏：立绘 148px、完整落在视口内，无横向溢出。
   - 点击立绘打开「AI 咨询」面板，遮罩与面板层级正常。
 
+### 10. 吉祥物可拖动 + 初始位置抬高
+
+- `atlas-ai-consult.js`（v1.1.8）
+  - 初始位置：`bottom` 从 `0` 改为 **84px**，右脚不再压着右下角的 Qoder 徽标；
+    检测到徽标时（`atlas-ai-with-badge` 或 `#qoder-sites-watermark`）再抬到 96px。
+  - 拖动：`pointerdown/pointermove/pointerup` + `setPointerCapture`，鼠标与触屏都能拖；
+    `touch-action:none` 让手机上不会边拖边滚页面，`cursor:grab / grabbing` 给出可拖提示。
+  - 防误触：位移超过 5px 才算「拖」，松手后 400ms 内的那次 click 不打开面板；原地点击照常打开。
+  - 边界：拖动与恢复位置时都夹在视口内（四边至少留 6px），窗口缩放后自动拉回可视范围。
+  - 持久化：位置存 `localStorage["atlas.ai.fab.pos.v1"]`（`{right, bottom}`），刷新/重开浏览器都保持；
+    删掉这一项即回到默认右下角。
+  - 气泡随位置自适应：拖到视口顶部（头顶空间 < 52px）时，气泡翻到脚下、尖角反向；
+    拖动过程中暂停气泡浮动，避免跟手时晃。
+  - 手感：拖动时关掉 `:hover` 的上浮，松手后先挂 `.is-settled` 抑制一次悬停回弹，鼠标移开再恢复。
+- `README.md` / `HANDOFF.md`
+  - 补充「吉祥物可拖动」说明与 v1.1.8 版本行。
+- 验证结果
+  - `node --check` 与 `tools/check-js.py` 通过。
+  - 无头 Edge 合成指针事件：初始 `距底=84 / 距右=18`；拖动 (−360,−150) 后位置精确跟随；
+    写入 `{"right":378,"bottom":234}`；刷新后按存档恢复；拖到顶部时 `is-flip=true`。
+  - 拖完立刻点击不打开面板、隔 500ms 再点正常打开；1654×979 截图确认初始位置不压徽标区域。
+
+

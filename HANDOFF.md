@@ -84,12 +84,20 @@ python tools/check-js.py    # 内联块 + 外链模块语法自检（pip install
 | v1.1.5 | 去掉底栏「看清楚要发什么」（对使用者没用），相关样式与预览渲染一并移除 |
 | v1.1.6 | 悬浮按钮 SVG 图标换成菲林斯 Q 版待机动画（`assets/flins-idle.webp`，兜底 `flins-idle.png`）；素材由 `tools/build-flins-asset.py` 从原视频生成 |
 | v1.1.7 | 去掉胶囊按钮外壳，整块立绘就是入口（206px 高，≈桌宠尺寸），头顶加「点我进行AI咨询」气泡 |
+| v1.1.8 | 吉祥物可拖动（位置存 `localStorage["atlas.ai.fab.pos.v1"]`），初始 `bottom:84px` 避开 Qoder 徽标；拖到顶部时气泡翻到脚下 |
 
 ### 关于对话记录存哪
 
 `atlas.ai.history.v1`（localStorage），最多保留 40 条、单条正文截断 12000 字符。
 它只在本机、跟着浏览器走；「换 Key」不清它，「清空对话」会删。
 Key 单独存在 `atlas.ai.v1`。两者都不经过任何服务器。
+吉祥物被拖到的位置存 `atlas.ai.fab.pos.v1`（`{right, bottom}`，相对视口），删掉即回到默认右下角。
+
+### 关于吉祥物拖动（v1.1.8）
+
+按下立绘即进入拖动态，位移 >5px 才算拖，松手后 400ms 内的 click 不打开面板；
+位置在拖动/刷新/窗口缩放后都会被夹在视口内（四边留 6px）。改默认落点时动 CSS 的
+`.atlas-ai-fab{bottom:...}` 即可，已经拖过的用户仍以存档为准。
 
 ## 6. 环境
 
